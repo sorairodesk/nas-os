@@ -62,6 +62,7 @@ start:
     ; 残っていると別の場所を消してテーブルがゴミだらけになるため、ES を 0 に戻してから消す。
     xor ax, ax
     mov es, ax
+    cld                             ; rep stosd の方向を前に固定する (BIOS の DF 状態に依存しない)
     mov edi, PAGE_TABLE_ADDR
     xor eax, eax
     mov ecx, 3 * 4096 / 4           ; PML4 + PDPT + PD の 3 ページ分をゼロクリア

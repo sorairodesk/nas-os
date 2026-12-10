@@ -11,8 +11,9 @@ LD      ?= ld
 QEMU    ?= qemu-system-x86_64
 
 # カーネルはホスト用ランタイムに依存しない freestanding ビルドにする
+# SSE/MMX はカーネル側で有効化していないので、コンパイラに使わせない
 CFLAGS  := -std=c11 -ffreestanding -fno-stack-protector -fno-pic -m64 \
-           -mno-red-zone -Wall -Wextra -O2 -c
+           -mno-red-zone -mno-sse -mno-sse2 -mno-mmx -Wall -Wextra -O2 -c
 LDFLAGS := -nostdlib -T kernel/linker.ld
 
 BUILD   := build

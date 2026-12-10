@@ -53,6 +53,10 @@ static void vga_clear(void) {
     for (size_t i = 0; i < 80 * 25; i++) {
         vga[i] = (uint16_t)' ' | (0x0F << 8);
     }
+    // ハードウェアカーソルを消す (BIOS のカーソル残りが画面に残らないように。
+    // CRTC レジスタ 0x0A の bit5 がカーソル無効)
+    outb(0x3D4, 0x0A);
+    outb(0x3D5, 0x20);
 }
 
 static void vga_write(const char *s) {
