@@ -1,0 +1,68 @@
+// nas-os Stage 0 カーネル本体
+// 目的は「起動したことを外へ示す」ことだけ。
+// 確認経路は 2 つ: シリアル (QEMU ヘッドレスでログ採取できる主経路) と
+// VGA テキストメモリ (実機・画面あり QEMU での目視確認用)。
+
+#include <stdint.h>
+#include <stddef.h>
+
+// --- ポート I/O (この段階ではシリアル送信に必要な分だけ) ---
+static inline void outb(uint16_t port, uint8_t value) {
+    __asm__ volatile("outb %0, %1" : : "a"(value), "Nd"(port));
+}
+static inline uint8_t inb(uint16_t port) {
+    uint8_t value;
+    __asm__ volatile("inb %1, %0" : "=a"(value) : "Nd"(port));
+    return value;
+}
+
+// --- シリアル COM1 (0x3F8): 115200bps / 8N1 ---
+#define SERIAL_COM1 0x3F8
+
+static void serial_init(void) {
+    outb(SERIAL_COM1 + 1, 0x00);  // 割り込み無効
+    outb(SERIAL_COM1 + 3, 0x80);  // DLAB 有効 (ボーレート設定)
+    outb(SERIAL_COM1 + 0, 0x01);  // 分周比 1 = 115200bps
+    outb(SERIAL_COM1 + 1, 0x00);
+    outb(SERIAL_COM1 + 3, 0x03);  // 8bit / パリティなし / ストップ1
+    outb(SERIAL_COM1 + 2, 0xC7);  // FIFO 有効・クリア
+    outb(SERIAL_COM1 + 4, 0x0B);  // DTR / RTS / OUT2
+}
+
+static void serial_putc(char c) {
+    // 送信保持レジスタが空くまで待つ (Line Status の bit5)
+    while ((inb(SERIAL_COM1 + 5) & 0x20) == 0) {
+    }
+    outb(SERIAL_COM1, (uint8_t)c);
+}
+
+static void serial_write(const char *s) {
+    for (size_t i = 0; s[i] != '\0'; i++) {
+        if (s[i] == '\n') {
+            serial_putc('\r');
+        }
+        serial_putc(s[i]);
+    }
+}
+
+// --- VGA テキスト (0xB8000, 80x25): 先頭行へ白文字で書く ---
+static void vga_write(const char *s) {
+    volatile uint16_t *vga = (volatile uint16_t *)0xB8000;
+    for (size_t i = 0; s[i] != '\0'; i++) {
+        vga[i] = (uint16_t)(uint8_t)s[i] | (0x0F << 8);  // 白 (明) / 黒背景
+    }
+}
+
+void kmain(void) {
+    const char *msg = "nas-os Stage 0: kernel booted (x86_64 long mode)\n";
+
+    serial_init();
+    serial_write(msg);
+    serial_write("serial: COM1 OK\n");
+    vga_write("nas-os Stage 0: kernel booted");
+
+    // Stage 0 はここまで。割り込み・タスクは Stage 1 で扱う。
+    for (;;) {
+        __asm__ volatile("hlt");
+    }
+}
