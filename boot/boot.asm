@@ -45,6 +45,10 @@ start:
     mov dx, 0x3F8
     mov al, 'X'
     out dx, al
+    ; 先頭バイトが違う = 読み込めたものが想定と違うので、実行を続けず停止する
+.load_bad:
+    hlt
+    jmp .load_bad
 .load_ok:
 
     ; --- A20 ライン有効化 (高速ゲート, ポート 0x92) ---

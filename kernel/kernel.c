@@ -45,7 +45,16 @@ static void serial_write(const char *s) {
     }
 }
 
-// --- VGA テキスト (0xB8000, 80x25): 先頭行へ白文字で書く ---
+// --- VGA テキスト (0xB8000, 80x25) ---
+// BIOS の表示が残っていると自カーネルの文字列と重なって読めないため、
+// 書く前に画面全体を空白で消してから先頭行へ書く。
+static void vga_clear(void) {
+    volatile uint16_t *vga = (volatile uint16_t *)0xB8000;
+    for (size_t i = 0; i < 80 * 25; i++) {
+        vga[i] = (uint16_t)' ' | (0x0F << 8);
+    }
+}
+
 static void vga_write(const char *s) {
     volatile uint16_t *vga = (volatile uint16_t *)0xB8000;
     for (size_t i = 0; s[i] != '\0'; i++) {
@@ -59,6 +68,7 @@ void kmain(void) {
     serial_init();
     serial_write(msg);
     serial_write("serial: COM1 OK\n");
+    vga_clear();
     vga_write("nas-os Stage 0: kernel booted");
 
     // Stage 0 はここまで。割り込み・タスクは Stage 1 で扱う。
