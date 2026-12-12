@@ -48,18 +48,19 @@ static void serial_write(const char *s) {
 }
 
 static void serial_put_u64(uint64_t value) {
-    char buf[20];
-    int i = 0;
+    // uint64_t の最大値は 10 進 20 桁。下の桁から溜めて逆順に出す。
+    char digits[20];
+    int digit_count = 0;
     if (value == 0) {
         serial_putc('0');
         return;
     }
     while (value > 0) {
-        buf[i++] = (char)('0' + (value % 10));
+        digits[digit_count++] = (char)('0' + (value % 10));
         value /= 10;
     }
-    while (i > 0) {
-        serial_putc(buf[--i]);
+    while (digit_count > 0) {
+        serial_putc(digits[--digit_count]);
     }
 }
 
@@ -96,10 +97,10 @@ void kmain(const struct boot_info *info) {
         // mmap_addr は identity map 済みの物理アドレスなのでそのまま読める。
         uint64_t usable = 0;
         for (uint32_t i = 0; i < info->mmap_count; i++) {
-            const struct e820_entry *e = (const struct e820_entry *)(uintptr_t)(
+            const struct e820_entry *entry = (const struct e820_entry *)(uintptr_t)(
                 info->mmap_addr + (uint64_t)i * info->mmap_entry_size);
-            if (e->type == 1) {
-                usable += e->length;
+            if (entry->type == 1) {
+                usable += entry->length;
             }
         }
         serial_write("boot info: OK, e820 entries ");
