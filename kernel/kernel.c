@@ -6,6 +6,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#include "boot_info.h"
+
 // --- ポート I/O (この段階ではシリアル送信に必要な分だけ) ---
 static inline void outb(uint16_t port, uint8_t value) {
     __asm__ volatile("outb %0, %1" : : "a"(value), "Nd"(port));
@@ -45,6 +47,23 @@ static void serial_write(const char *s) {
     }
 }
 
+static void serial_put_u64(uint64_t value) {
+    // uint64_t の最大値は 10 進 20 桁。下の桁から溜めて逆順に出す。
+    char digits[20];
+    int digit_count = 0;
+    if (value == 0) {
+        serial_putc('0');
+        return;
+    }
+    while (value > 0) {
+        digits[digit_count++] = (char)('0' + (value % 10));
+        value /= 10;
+    }
+    while (digit_count > 0) {
+        serial_putc(digits[--digit_count]);
+    }
+}
+
 // --- VGA テキスト (0xB8000, 80x25) ---
 // BIOS の表示が残っていると自カーネルの文字列と重なって読めないため、
 // 書く前に画面全体を空白で消してから先頭行へ書く。
@@ -66,12 +85,36 @@ static void vga_write(const char *s) {
     }
 }
 
-void kmain(void) {
+void kmain(const struct boot_info *info) {
     const char *msg = "nas-os Stage 0: kernel booted (x86_64 long mode)\n";
 
     serial_init();
     serial_write(msg);
     serial_write("serial: COM1 OK\n");
+    if (info != NULL && info->magic == BOOT_INFO_MAGIC &&
+        info->mmap_entry_size != 0) {
+        // E820 の要約: エントリ数と usable (type 1) の合計サイズ。
+        // mmap_addr は identity map 済みの物理アドレスなのでそのまま読める。
+        uint64_t usable = 0;
+        for (uint32_t entry_index = 0; entry_index < info->mmap_count; entry_index++) {
+            const struct e820_entry *entry = (const struct e820_entry *)(uintptr_t)(
+                info->mmap_addr + (uint64_t)entry_index * info->mmap_entry_size);
+            if (entry->type == 1) {
+                usable += entry->length;
+            }
+        }
+        serial_write("boot info: OK, e820 entries ");
+        serial_put_u64(info->mmap_count);
+        serial_write(", usable ");
+        serial_put_u64(usable / (1024 * 1024));
+        serial_write(" MiB, kernel ");
+        serial_put_u64(info->kernel_size);
+        serial_write(" bytes loaded\n");
+    } else {
+        // magic 不一致 = ブートローダとカーネルの受け渡しが壊れている。
+        // メモリ管理の前提が無いので E820 要約は出さず、起動だけ続ける。
+        serial_write("boot info: BAD magic, e820 unavailable\n");
+    }
     vga_clear();
     vga_write("nas-os Stage 0: kernel booted");
 

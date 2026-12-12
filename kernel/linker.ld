@@ -20,5 +20,7 @@ SECTIONS {
     }
 }
 
-/* .bss が伸びてページテーブル (0x70000) を踏まないことをリンク時に保証する */
-ASSERT(__bss_end <= 0x70000, "bss too large: overlaps page tables at 0x70000")
+/* .bss が伸びて boot info (0x50000〜) とページテーブル (0x70000) を踏まないことを
+   リンク時に保証する。entry.asm は kmain より前に .bss をゼロ初期化するため、
+   boot info と重なると kmain が読む前に消えてしまう。 */
+ASSERT(__bss_end <= 0x50000, "bss too large: overlaps boot info at 0x50000")
