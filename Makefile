@@ -39,13 +39,13 @@ $(BUILD)/kernel.o: kernel/kernel.c | $(BUILD)
 	$(CC) $(CFLAGS) $< -o $@
 
 # イメージは「ブートセクタ + カーネル」を並べただけの raw 形式。
-# ブートローダが読み込むのは KERNEL_SECTORS=32 セクタ (= 16KiB) まで。
+# ブートローダが読み込むのは KERNEL_SECTORS=128 セクタ (= 64KiB) まで。
 # カーネルがそれを超えたら、黙って切り捨てずビルドを失敗させる。
 $(IMG): $(BUILD)/boot.bin $(BUILD)/kernel.bin | $(BUILD)
-	@test $$(stat -c%s $(BUILD)/kernel.bin) -le 16384 || \
-		(echo "kernel.bin が 16KiB を超えています。boot.asm の KERNEL_SECTORS と Makefile の上限・truncate サイズを合わせて増やしてください"; exit 1)
+	@test $$(stat -c%s $(BUILD)/kernel.bin) -le 65536 || \
+		(echo "kernel.bin が 64KiB を超えています。boot.asm の KERNEL_SECTORS と Makefile の上限・truncate サイズを合わせて増やしてください"; exit 1)
 	cat $(BUILD)/boot.bin $(BUILD)/kernel.bin > $@
-	truncate -s 16896 $@
+	truncate -s 66048 $@
 
 run: $(IMG)
 	$(QEMU) -drive file=$(IMG),format=raw,if=ide,index=0 -serial stdio -m 128

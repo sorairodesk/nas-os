@@ -10,6 +10,9 @@ extern __bss_end
 section .text
 _start:
     mov rsp, 0x90000        ; スタックは 0x90000 に置く (ブートローダと合意済み)
+    mov rsi, rdi        ; boot info ポインタを退避する (.bss 初期化で RDI を使うため)
+    ; 注意: 先頭命令は mov rsp, imm32 のままにしておくこと。
+    ; ブートローダがカーネル先頭バイト 0xBC (mov rsp, imm32 のオペコード) で読み込みを確認している。
     xor rbp, rbp
     ; .bss をゼロ初期化する (C の初期値 0 のグローバル変数の前提を満たすため)
     cld                     ; rep stosb の方向を前に固定する (DF の状態に依存しない)
@@ -23,6 +26,7 @@ _start:
     mov dx, 0x3F8
     mov al, 'K'
     out dx, al
+    mov rdi, rsi        ; boot info ポインタを kmain の第1引数に載せる
     call kmain
 
     ; kmain から戻ることは想定しない。戻ったら割り込みを止めて停止する。
