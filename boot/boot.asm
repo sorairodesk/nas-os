@@ -108,6 +108,9 @@ start:
 
     ; --- boot info 構造体を 0x50000 に作る (kernel/boot_info.h と配置を合わせる) ---
     ; 40 バイトのヘッダを先にゼロクリアし、0 でないフィールドだけ書く。
+    ; rep stosd の方向を前に固定する (BIOS の DF 状態に依存しない)。
+    ; 以降のページテーブル消去の rep stosd もこの cld を前提にする。
+    cld
     mov ax, 0x5000
     mov es, ax
     xor di, di
@@ -136,7 +139,6 @@ start:
     ; 残っていると別の場所を消してテーブルがゴミだらけになるため、ES を 0 に戻してから消す。
     xor ax, ax
     mov es, ax
-    cld                             ; rep stosd の方向を前に固定する (BIOS の DF 状態に依存しない)
     mov edi, PAGE_TABLE_ADDR
     xor eax, eax
     mov ecx, 3 * 4096 / 4           ; PML4 + PDPT + PD の 3 ページ分をゼロクリア

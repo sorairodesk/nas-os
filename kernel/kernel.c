@@ -96,9 +96,9 @@ void kmain(const struct boot_info *info) {
         // E820 の要約: エントリ数と usable (type 1) の合計サイズ。
         // mmap_addr は identity map 済みの物理アドレスなのでそのまま読める。
         uint64_t usable = 0;
-        for (uint32_t i = 0; i < info->mmap_count; i++) {
+        for (uint32_t entry_index = 0; entry_index < info->mmap_count; entry_index++) {
             const struct e820_entry *entry = (const struct e820_entry *)(uintptr_t)(
-                info->mmap_addr + (uint64_t)i * info->mmap_entry_size);
+                info->mmap_addr + (uint64_t)entry_index * info->mmap_entry_size);
             if (entry->type == 1) {
                 usable += entry->length;
             }
